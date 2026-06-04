@@ -22,7 +22,7 @@ def send_telegram(message):
     payload = {"chat_id": TELEGRAM_CHAT_ID, "text": message, "parse_mode": "HTML"}
     try:
         r = requests.post(url, json=payload, timeout=10)
-        logger.info(f"Telegram status: {r.status_code} {r.text}")
+        logger.info(f"Telegram: {r.status_code}")
     except Exception as e:
         logger.error(f"Telegram blad: {e}")
 
@@ -30,16 +30,7 @@ def morning_report():
     tz = pytz.timezone(TIMEZONE)
     now = datetime.now(tz)
     weekdays = {0:"Poniedzialek",1:"Wtorek",2:"Sroda",3:"Czwartek",4:"Piatek",5:"Sobota",6:"Niedziela"}
-    msg = f"""PORANNY RAPORT GOLD (XAUUSD)
-Data: {weekdays[now.weekday()]}, {now.strftime('%d.%m.%Y')}
-
-SESJE (PL czas):
-Azja:    02:00-09:00
-Londyn:  09:00-17:00
-NY Open: 14:30-17:00
-NY Close: 20:00
-
-Bot aktywny!"""
+    msg = f"PORANNY RAPORT GOLD\n{weekdays[now.weekday()]} {now.strftime('%d.%m.%Y')}\n\nSesje PL:\nAzja 02-09\nLondyn 09-17\nNY 14:30-20:00\n\nBot aktywny!"
     send_telegram(msg)
 
 def scheduler_loop():
@@ -57,32 +48,31 @@ def scheduler_loop():
 
 @app.route("/", methods=["GET"])
 def index():
-    return jsonify({"status": "running", "bot": "XAUUSD Gold Alert"})
+    return "Gold Alert Bot dziala!", 200
 
 @app.route("/test", methods=["GET"])
 def test():
     secret = request.args.get("secret")
     if secret != WEBHOOK_SECRET:
-        return jsonify({"error": "unauthorized"}), 401
-    send_telegram("Test OK! Bot Gold Alert dziala poprawnie!")
-    return jsonify({"status": "test sent"})
+        return "unauthorized", 401
+    send_telegram("Test OK! Bot Gold Alert dziala!")
+    return "OK", 200
 
 @app.route("/webhook", methods=["POST"])
 def webhook():
     secret = request.args.get("secret") or request.headers.get("X-Secret")
     if secret != WEBHOOK_SECRET:
-        return jsonify({"error": "unauthorized"}), 401
+        return "unauthorized", 401
     try:
         data = request.get_json(force=True) or {}
     except Exception:
-        data = {"type": request.data.decode("utf-8", errors="ignore").strip()}
-    send_telegram(f"Alert: {data}")
-    return jsonify({"status": "ok"})
+        data = {"raw": request.data.decode("utf-8", errors="ignore")}
+    send_telegram(f"Alert XAUUSD: {data}")
+    return "OK", 200
 
 if __name__ == "__main__":
-    t = threading.Thread(target=scheduler_loop, daemon=True)
-    t.start()
+    threading.Thread(target=scheduler_loop, daemon=True).start()
     port = int(os.environ.get("PORT", 8080))
-    logger.info(f"Startuje na porcie {port}")
-    app.run(host="0.0.0.0", port=port)
+    logger.info(f"Port: {port}")
+    app.run(host="0.0.0.0", port=port, debug=False)
     
